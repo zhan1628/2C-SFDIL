@@ -1,0 +1,55 @@
+name: flow
+flow_model_name: null
+epochs: 1
+timesteps: 5000
+t_sample_cnt: 100
+hidden_dim: 256
+hidden_depth: 1
+time_emb_dim: 16
+lr: 0.005
+batch_size: 1024
+expert_train_num_epochs: 2000
+
+# 调度器类型
+scheduler_name: poly2
+
+# 学习率调度
+use_lr_scheduler: false
+lr_scheduler_type: cosine
+lr_decay_steps: 100000
+lr_min: 0.0001
+lr_warmup_epochs: 10
+
+# EMA (指数移动平均)
+use_ema: true
+ema_decay: 0.999
+
+# 梯度裁剪
+gradient_clip_max_norm: 0.5
+
+# reward normalization
+normalize_reward: true
+target_std: 0.1
+
+# cosine schedule
+t_min: 50
+t_max: 500
+# max_steps: 350000
+use_cosine_schedule: false
+
+# 选择器网络
+use_pred: false
+state_queue_size: 5
+pred_hidden_dim: 256
+pred_weight: 0.05
+selector_lr: 0.001
+selector_alpha: 0.1
+
+# RFCL: Reverse Forward Curriculum Learning
+use_rfcl: false
+rfcl_success_threshold: 0.6
+rfcl_t_min: 1.0
+rfcl_t_max: 1.0
+rfcl_expansion_step: 0.01
+rfcl_window_size: 200
+rfcl_phase: reverse

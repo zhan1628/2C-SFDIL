@@ -1,0 +1,25 @@
+data_size: 100000
+defaults:
+- _self_
+- agent: sac
+- alg: smiling
+device: cuda
+env: ball_in_cup_catch
+epochs: 350
+eval_frequency: 10000
+expert_dataset_num_obs: 5000
+expert_dataset_retain_every: 1
+expert_num_train_steps: 1e8
+expert_path: null
+log_frequency: 10000
+log_wandb: true
+num_eval_episodes: 1
+obs_buffer_capacity: 200000
+replay_buffer_capacity: 1e6
+rl_train_steps: 1001
+run_name: ${env}_${now:%m.%d.%H.%M.%S.%f}
+save_model_every: 1e5
+save_video: false
+seed: 0
+use_action: true
+use_linear: false

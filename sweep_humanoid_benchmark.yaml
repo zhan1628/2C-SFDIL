@@ -1,0 +1,22 @@
+program: train.py
+method: grid
+project: smiling
+metric:
+  goal: maximize
+  name: eval/avg_reward
+parameters:
+  env:
+    value: humanoid_walk
+  expert_path:
+    value: humanoid_walk
+  agent:
+    value: sac
+  epochs:
+    value: 1500
+  alg:
+    values: ["soflow", "flow", "smiling", "dac", "bc"]
+command:
+  - ${env:CONDA_PREFIX}/bin/python
+  - ${program}
+  - hydra.run.dir=outputs/${now:%Y-%m-%d_%H-%M-%S}
+  - +wandb_name=humanoid_${alg}_run

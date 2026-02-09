@@ -1,0 +1,130 @@
+name: soflow 
+
+# ============================================================ 
+# [0] 全局控制 (Global Control) 
+#     控制训练的总时长和基本步数 
+# ============================================================
+max_steps: 350000         # [核心] RL 训练的总交互步数 (SAC 的 total_timesteps) 
+timesteps: 5000           # 每个 Episode 的最大步数 (或评估时的步数限制) 
+num_steps: 100            # 某些子模块的采样步数 (视具体代码逻辑而定) 
+
+# ============================================================ 
+# [1] 奖励系统配置 (Reward System) 
+#     核心创新点：控制 Scholar (探索) 与 Expert (约束) 的平衡 
+# ============================================================
+# --- 基础设置 ---
+normalize_reward: true    # 是否对最终奖励进行 Running Mean Std 归一化 (推荐 True) 
+target_std: 0.1           # 归一化后的目标标准差 
+reward_min: -5.0          # 奖励截断下限 (防止极端负值破坏 Value Function) 
+reward_max: 5.0           # 奖励截断上限 (防止极端正值导致过拟合) 
+
+# --- 自动 Lambda 调节 (Auto-Lambda) ---
+use_auto_lambda: false    # [核心开关] 是否启用 Lambda 自动对偶梯度下降
+initial_lambda: 1.5       # 初始 Lambda 值 (也是 fallback 值)
+lambda_lr: 0.001          # Lambda 参数的优化器学习率 (建议 1e-3 或 3e-4)
+lambda_alpha: 1.0         # 专家误差系数 alpha，用于计算差距：Scholar_Loss - (alpha * Expert_Loss + Margin)
+lambda_margin: 0.05       # 容忍度 epsilon，允许 Scholar 比 Expert 差一点
+calibration_steps: 100    # 训练初期用于校准专家误差阈值 (delta) 的步数 
+
+# --- 手动 Lambda (仅当 use_auto_lambda=false 时生效) ---
+lambda_validity: 2.5      # 固定权重：Scholar Loss - lambda * Expert Loss 
+
+# --- 物理约束 ---
+trajectory_penalty_coeff: 0.8  # 轨迹偏离惩罚系数 (惩罚智能体与专家轨迹的几何距离) 
+lookahead_steps: 5        # 计算轨迹距离时，往后推演的步数 
+rollout_dt: 0.05          # 计算轨迹距离时的物理时间步长 
+
+# ============================================================ 
+# [2] 模型架构 (Model Architecture) 
+#     SoFlow 的神经网络结构与流匹配数学基石 
+# ============================================================
+# --- 网络结构 ---
+soflow_model_name: null   # 模型名称 (通常用于 wandb 记录) 
+flow_model_name: null     # 具体 Flow 网络名称 
+hidden_dim: 256           # MLP 隐藏层宽度 (256 或 512) 
+hidden_depth: 1           # MLP 隐藏层深度 (层数) 
+use_linear: false         # 是否仅使用线性层 (简单任务可选 True) 
+time_emb_dim: 16          # 时间步 t 的嵌入维度 
+
+# --- 流匹配数学 (Flow Matching Math) ---
+noising_type: 'Linear'    # 噪声调度类型 (Options: 'Linear', 'Trig') 
+coefficient_type: 'Trig' # 微分方程系数类型 (Options: 'Euler', 'Trig') 
+
+# --- 探索机制 (Uncertainty) ---
+use_cond_dropout: true    # 是否在 Scholar 模型中使用 Dropout (用于估计不确定性) 
+cond_drop_prob: 0.25      # Dropout 概率 (越高探索越强，但预测越不稳定) 
+
+# ============================================================ 
+# [3] 训练与优化器 (Training & Optimization) 
+#     控制 SoFlow 模型的更新逻辑 
+# ============================================================
+# --- 训练循环 ---
+epochs: 1                 # 每次 RL 更新循环中，SoFlow 更新的次数 
+expert_train_num_epochs: 2000 # 专家模型预训练的总 Epoch 数 
+batch_size: 1024          # 训练 Batch Size (建议大一些以稳定梯度) 
+
+# --- 优化器 (Adam) ---
+lr: 0.005                 # SoFlow 网络学习率 
+weight_decay: 1.0e-5      # 权重衰减 (L2 正则化) 
+gradient_clip_max_norm: 0.5 # 梯度裁剪阈值 (防止梯度爆炸) 
+
+# --- 指数移动平均 (EMA) ---
+use_ema: true             # 是否对模型参数使用 EMA (推理更稳定) 
+ema_decay: 0.999          # EMA 衰减率 (越接近 1 更新越慢但越平滑) 
+
+# --- 学习率调度器 (Scheduler) ---
+use_lr_scheduler: false   # 是否启用学习率衰减 
+lr_scheduler_type: cosine # 调度器类型 
+lr_min: 0.0001            # 最小学习率 
+lr_warmup_epochs: 10      # 预热 Epoch 数 
+lr_decay_steps: 100000    # 衰减步数 
+lr_scheduler_t_max: 100   # Cosine 调度周期 
+lr_scheduler_min_ratio: 0.01 # 最小学习率比例 
+
+# ============================================================ 
+# [4] 物理推演配置 (Physics & Rollout) 
+#     训练过程中涉及动力学模拟的参数 
+# ============================================================
+train_rollout_steps: 3    # 训练 Loss 计算时，向后推演的步数 (多步预测) 
+train_dt: 0.02            # 训练时的物理时间步长 dt 
+t_sampling_safety_buffer: 0.05 # 防止时间 t 采样越界 (0, 1) 的缓冲值 
+
+# ============================================================ 
+# [5] 课程学习模块 (RFCL - Curriculum) 
+#     Rectified Flow Curriculum Learning (可选) 
+# ============================================================
+use_rfcl: false           # 是否启用课程学习 
+rfcl_phase: reverse       # 课程阶段方向 (forward/reverse) 
+rfcl_success_threshold: 0.6 # 判定成功的奖励阈值 
+rfcl_t_min: 0.5           # 课程起始时间 t 
+rfcl_t_max: 1.0           # 课程结束时间 t 
+rfcl_expansion_step: 0.05 # 每次课程扩展的步长 
+rfcl_window_size: 10      # 计算成功率的滑动窗口大小 
+
+# ============================================================ 
+# [6] 监控模块 (Monitoring) 
+#     状态空间覆盖度分析 (用于 Debug 探索效果) 
+# ============================================================
+enable_coverage: true                    # 是否启用覆盖度计算 (计算量较大) 
+coverage_grid_size: 8                # 离散化网格大小 
+coverage_sample_freq: 5               # 采样频率 
+coverage_cache_interval: 300          # 缓存刷新间隔 
+coverage_monitor_indices: [2, 3, 8]   # 需要监控的状态维度索引 
+coverage_fixed_min: [-5.0, -3.14, -3.14] # 监控维度的最小值 
+coverage_fixed_max: [5.0, 3.14, 3.14]   # 监控维度的最大值 
+
+# ============================================================ 
+# [7] 遗留参数 (Legacy / Misc) 
+#     旧版本或暂时不用的参数 
+# ============================================================
+t_sample_cnt: 500         # 采样时间点数量 
+scheduler_name: condot    # 调度器名称 
+t_min: 50                 # 最小时间步索引 
+t_max: 500                # 最大时间步索引 
+use_cosine_schedule: false # 是否使用余弦时间调度 
+use_pred: false           # 是否使用额外的预测头 
+pred_hidden_dim: 256      # 预测头隐藏层 
+pred_weight: 0.05         # 预测 Loss 权重 
+state_queue_size: 5       # 状态队列大小 
+selector_lr: 0.001        # 选择器学习率 
+selector_alpha: 0.1       # 选择器 Alpha
